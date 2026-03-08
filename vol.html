@@ -1,0 +1,233 @@
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title> AC | 8M</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Montserrat:wght@200;400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --lila-deep: #1a0a26;
+            --dorado: #d4af37;
+            --rojo: #e63946;
+            --verde: #2d6a4f;
+        }
+
+        body, html {
+            margin: 0; padding: 0;
+            width: 100%; height: 100%;
+            background-color: var(--lila-deep);
+            color: white;
+            font-family: 'Montserrat', sans-serif;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+        }
+
+        #bg-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+
+        /* SOBRE */
+        .envelope-container {
+            position: relative;
+            width: 280px; height: 180px;
+            z-index: 100;
+            transition: 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .envelope {
+            position: relative; width: 100%; height: 100%;
+            background: #2e143d; box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+        }
+        .flap {
+            position: absolute; top: 0;
+            border-left: 140px solid transparent; border-right: 140px solid transparent;
+            border-top: 90px solid #3d1b50; transform-origin: top;
+            transition: transform 0.6s 0.3s ease; z-index: 3;
+        }
+        .seal {
+            position: absolute; top: 70px; left: 120px;
+            width: 40px; height: 40px; background: var(--dorado);
+            border-radius: 50%; z-index: 4; display: flex;
+            justify-content: center; align-items: center; color: #1a0a26;
+        }
+        .open .flap { transform: rotateX(180deg); }
+        .open .seal { opacity: 0; transform: scale(0); }
+        .exit-envelope { transform: translateY(120vh) scale(0.5); opacity: 0; }
+
+        /* ESCENAS */
+        .scena {
+            position: absolute; width: 85%; max-width: 800px; text-align: center;
+            opacity: 0; pointer-events: none; transition: 1.5s; z-index: 10;
+        }
+        .scena.active { opacity: 1; pointer-events: all; }
+        .frase { font-family: 'Cinzel', serif; font-size: 1.6rem; line-height: 1.8; margin-bottom: 20px; }
+        .subtexto { font-size: 0.8rem; letter-spacing: 4px; color: var(--dorado); opacity: 0.7; }
+
+        /* ROSA REPARADA (Sólida e Indestructible) */
+        .rose-wrapper {
+            position: absolute;
+            bottom: 0;
+            pointer-events: none;
+            z-index: 5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .stem-path {
+            fill: none;
+            stroke: var(--verde);
+            stroke-width: 4;
+            stroke-dasharray: 1000;
+            stroke-dashoffset: 1000;
+            animation: growStem 1.4s ease-out forwards;
+        }
+
+        .leaf-path {
+            fill: var(--verde);
+            opacity: 0;
+            transform: scale(0);
+            animation: growLeaf 0.5s 0.8s forwards;
+        }
+
+        /* La rosa ahora es un solo objeto sólido */
+        .rose-solid {
+            opacity: 0;
+            transform: scale(0);
+            animation: bloomRose 0.8s 1.2s cubic-bezier(0.17, 0.89, 0.32, 1.4) forwards;
+        }
+
+        @keyframes growStem { to { stroke-dashoffset: 0; } }
+        @keyframes growLeaf { to { opacity: 1; transform: scale(1); } }
+        @keyframes bloomRose { to { opacity: 1; transform: scale(1.5); } }
+    </style>
+</head>
+<body onclick="handleGlobalClick(event)">
+
+    <canvas id="bg-canvas"></canvas>
+
+    <div class="envelope-container" id="envelope-main">
+        <div class="envelope" id="envelope-box">
+            <div class="flap"></div>
+            <div class="seal">🌹</div>
+        </div>
+        <p style="text-align:center; margin-top:30px; font-family:'Cinzel'; letter-spacing:3px; color: var(--dorado);">Haz clic para abrir</p>
+    </div>
+
+    <audio id="bg-music" loop>
+        <source src="musica.mp3" type="audio/mpeg">
+    </audio>
+
+    <div class="scena" id="scena-1"><div class="frase" id="text-1"></div><p class="subtexto">Empatía en acción</p></div>
+    <div class="scena" id="scena-2"><div class="frase" id="text-2"></div><p class="subtexto">Fuerza compartida</p></div>
+    <div class="scena" id="scena-3"><div class="frase" id="text-3"></div><p class="subtexto">Luz en la casa hogar</p></div>
+    <div class="scena" id="scena-4"><div class="frase" id="text-4"></div><p class="subtexto">Más que un uniforme lila</p></div>
+    <div class="scena" id="scena-5"><div class="frase" id="text-5"></div><p class="subtexto">Gracias por ser equipo</p></div>
+
+    <div class="scena" id="scena-6">
+        <h1 style="font-family: 'Cinzel'; font-size: 2.2rem; color: var(--dorado);">¡FELIZ DÍA DE LA MUJER!</h1>
+        <p class="frase" style="font-size: 1.1rem; margin-top: 20px;">Admiro la pasión que ponen en cada abrazo que dan.</p>
+        <p style="font-size: 0.7rem; opacity: 0.5;">(Haz clic para sembrar rosas)</p>
+    </div>
+
+    <script>
+        let current = 0;
+        let isTyping = false;
+        let envelopeState = 0;
+
+        const frases = ["", 
+            "Me impresiona ver cómo logran que una adulta mayor se sienta en casa con solo escucharlas.",
+            "He aprendido de ustedes que la verdadera fuerza no grita, sino que sostiene con ternura el peso de los años.",
+            "Gracias por recordarme en cada jornada que lo que hacemos no son solo horas, es devolverle la dignidad a alguien.",
+            "Admiro esa chispa con la que iluminan el pasillo de la casa hogar, incluso en los días que parecen más pesados.",
+            "Ser testigo de su entrega me hace sentir orgulloso de compartir este equipo con mujeres tan valientes."
+        ];
+
+        function handleGlobalClick(e) {
+            if (envelopeState === 0) {
+                document.getElementById('envelope-box').classList.add('open');
+                document.getElementById('bg-music').play().catch(() => {});
+                envelopeState = 1;
+                setTimeout(() => {
+                    document.getElementById('envelope-main').classList.add('exit-envelope');
+                    envelopeState = 2;
+                    setTimeout(nextStep, 1000);
+                }, 1200);
+                return;
+            }
+
+            if (envelopeState === 2) {
+                if (current === 6) {
+                    spawnRose(e.clientX, e.clientY);
+                    return;
+                }
+                if (!isTyping) nextStep();
+            }
+        }
+
+        function nextStep() {
+            if (current >= 6) return;
+            if (current > 0) document.getElementById(`scena-${current}`).classList.remove('active');
+            current++;
+            document.getElementById(`scena-${current}`).classList.add('active');
+            typeWriter(frases[current], `text-${current}`);
+        }
+
+        function typeWriter(text, id) {
+            let i = 0; const el = document.getElementById(id);
+            el.innerHTML = ""; isTyping = true;
+            function type() {
+                if (i < text.length) { el.innerHTML += text.charAt(i++); setTimeout(type, 40); }
+                else isTyping = false;
+            }
+            type();
+        }
+
+        function spawnRose(x, y) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'rose-wrapper';
+            wrapper.style.left = (x - 60) + 'px';
+            
+            const stemH = window.innerHeight - y;
+            const curve = (Math.random() - 0.5) * 60;
+
+            wrapper.innerHTML = `
+                <svg width="120" height="${stemH}" viewBox="0 0 120 ${stemH}" style="overflow:visible">
+                    <path class="stem-path" d="M60,${stemH} Q${60+curve},${stemH/2} 60,40" />
+                    <path class="leaf-path" d="M60,${stemH*0.7} Q30,${stemH*0.6} 20,${stemH*0.7} Q35,${stemH*0.8} 60,${stemH*0.7}" />
+                    <path class="leaf-path" d="M60,${stemH*0.4} Q90,${stemH*0.3} 100,${stemH*0.4} Q80,${stemH*0.5} 60,${stemH*0.4}" />
+                </svg>
+                <div class="rose-solid" style="position:absolute; top:5px; width:80px; height:80px;">
+                    <svg viewBox="0 0 100 100">
+                        <circle cx="50" cy="50" r="35" fill="#7b0d0d"/>
+                        <path d="M50,15 C30,15 15,35 50,65 C85,35 70,15 50,15" fill="#c1121f"/>
+                        <path d="M50,25 C40,25 30,35 50,55 C70,35 60,25 50,25" fill="#e63946"/>
+                        <path d="M50,35 C45,35 40,40 50,50 C60,40 55,35 50,35" fill="#ff4d6d"/>
+                    </svg>
+                </div>
+            `;
+            
+            document.body.appendChild(wrapper);
+            setTimeout(() => wrapper.remove(), 8000);
+        }
+
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        let parts = [];
+        function init() {
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            for(let i=0; i<40; i++) parts.push({x:Math.random()*canvas.width, y:Math.random()*canvas.height, s:Math.random()*2, o:Math.random(), vx:Math.random()*0.1-0.05, vy:Math.random()*0.1-0.05});
+        }
+        function draw() {
+            ctx.clearRect(0,0,canvas.width,canvas.height);
+            ctx.fillStyle = 'rgba(155, 89, 182, 0.2)';
+            parts.forEach(p => {
+                ctx.globalAlpha = p.o; ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, Math.PI*2); ctx.fill();
+                p.x += p.vx; p.y += p.vy;
+            });
+            requestAnimationFrame(draw);
+        }
+        init(); draw();
+    </script>
+</body>
+</html>
